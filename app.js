@@ -2663,7 +2663,7 @@ function renderSongs() {
   $("#songList").innerHTML = characterGreetings.map((character, index) =>     '<button class="song-card character-card" data-character="' + index + '" type="button" style="--character-a:' + character.colors[0] + ';--character-b:' + character.colors[1] + ';">' +
       '<span class="character-avatar" aria-hidden="true">' + character.icon + '</span>' +
       '<span><strong>' + character.name + '</strong><small>' + character.role + '</small></span>' +
-      '<span class="play-dot" aria-label="Play greeting">?</span>' +
+      '<span class="play-dot" aria-label="Play greeting">▶</span>' +
     '</button>'
   ).join("");
 }

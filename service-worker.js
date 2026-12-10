@@ -1,9 +1,11 @@
-const CACHE_NAME = "minii-od-v13";
+const CACHE_NAME = "minii-od-v14";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
-  "./app.js?v=13",
+  "./app.js?v=14",
+  "./extras.js?v=14",
+  "./extras.css?v=14",
   "./manifest.webmanifest",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
