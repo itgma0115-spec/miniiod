@@ -338,6 +338,176 @@
     window.renderParentCenter();
   });
 
+  /* ---------------- 5. Хүүхдэд тохирох "Зураг таах" ----------------
+   * Судалгаа: хүүхдийн гүйцэтгэлд хүндрэлийг тааруулах, тодорхой (юу буруу болсныг хэлсэн) хариу өгөх нь
+   * зүгээр "сайн байна"-аас илүү үр дүнтэй. 2 сонголтоос эхэлж, сүүлийн 8 хариултын нарийвчлалаар 3–4 болно.
+   * Алдсан үгс дахин илүү олон гарна. Нийт зөв хариултаар шинэ ангилал нээгдэнэ. */
+  const getAd = () => readJson("miniiOdAdaptive", { hist: [], miss: {}, total: 0 });
+  const saveAd = (a) => writeJson("miniiOdAdaptive", a);
+  function adLevel(a) {
+    const h = a.hist.slice(-8); if (h.length < 4) return 2;
+    const acc = h.reduce((s, x) => s + x, 0) / h.length;
+    return acc >= 0.85 ? 4 : acc >= 0.6 ? 3 : 2;
+  }
+  function adPool(a) {
+    const cats = ["fruits", "animals"];
+    if (a.total >= 10) cats.push("food", "vehicles");
+    if (a.total >= 25) cats.push("body", "colors", "shapes");
+    return cats.flatMap((c) => (words[c] || []).slice(0, 15));
+  }
+  function weightedPick(pool, miss) {
+    const w = pool.map((x) => 1 + 3 * (miss[x[1]] || 0)); const sum = w.reduce((s, x) => s + x, 0);
+    let r = Math.random() * sum; for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
+    return pool[0];
+  }
+  window.newGame = function () {
+    const a = getAd(); const n = adLevel(a); const pool = adPool(a);
+    const answer = weightedPick(pool, a.miss);
+    const others = pool.filter((x) => x[1] !== answer[1]).sort(() => Math.random() - 0.5).slice(0, n - 1);
+    const choices = [answer, ...others].sort(() => Math.random() - 0.5);
+    state.gameAnswer = answer;
+    $("#gamePrompt").textContent = T("Дууг сонсоод зөв зургийг дар.", "Listen and tap the right picture.") + "  " + "●".repeat(n - 1) + "○".repeat(4 - n);
+    const grid = $("#gameChoices");
+    grid.dataset.n = n;
+    grid.innerHTML = choices.map((item, index) => `
+      <button class="choice" data-choice="${esc(item[1])}" type="button">
+        <img alt="${esc(label(item))}" src="${imageUrl(item[2], index + 50)}" onerror="this.onerror=null;this.src='${fallbackImage(index + 50)}';" />
+        <span>${esc(label(item))}</span>
+      </button>`).join("");
+  };
+  // app.js-ийн дарах үйлдлээс өмнө (capture) хариултыг бүртгэж, буруу бол тодорхой хариу өгнө
+  document.addEventListener("click", (e) => {
+    const c = e.target.closest(".choice");
+    if (!c || !state.gameAnswer || c.classList.contains("correct") || c.classList.contains("wrong")) return;
+    const ans = state.gameAnswer; const ok = c.dataset.choice === ans[1];
+    const a = getAd(); a.hist = [...a.hist, ok ? 1 : 0].slice(-20);
+    if (ok) { a.total += 1; if (a.miss[ans[1]]) a.miss[ans[1]] -= 1; }
+    else {
+      a.miss[ans[1]] = Math.min(5, (a.miss[ans[1]] || 0) + 1);
+      const tapped = [...Object.values(words)].flat().find((w) => w[1] === c.dataset.choice);
+      setTimeout(() => { if (tapped) speak(label(tapped), state.lang); }, 1300);
+      setTimeout(() => {
+        if (state.gameAnswer !== ans) return;
+        const right = document.querySelector(`.choice[data-choice="${CSS.escape(ans[1])}"]`);
+        if (right) right.classList.add("x-hint");
+        speak(label(ans), state.lang);
+      }, 2500);
+    }
+    saveAd(a);
+  }, true);
+
+  /* ---------------- 6. Гэрээс ол (бодит ертөнцтэй холбох, эцэг эхтэй хамт) ----------------
+   * Судалгаа: 2–3 настай хүүхэд дэлгэцээс сурсан зүйлээ бодит амьдралд шилжүүлэхэд хүндрэлтэй байдаг;
+   * эцэг эхтэй хамт, бодит эд зүйлтэй холбох нь үүнийг багасгана. */
+  // Монгол хэлний нөхцөл залгаварыг алдахгүйн тулд үгийг томоор, үйлдлийг тусад нь бичнэ
+  const HUNT = [
+    { cat: "body", n: 10, mn: "👉 Өөрийнхөө биен дээр заагаарай!", en: "👉 Point to it on yourself!" },
+    { cat: "colors", n: 8, mn: "🔎 Ийм өнгөтэй юм олоорой!", en: "🔎 Find something this colour!" },
+    { cat: "fruits", n: 10, mn: "🔎 Гэрээс олоорой!", en: "🔎 Find it at home!" },
+    { cat: "food", n: 12, mn: "🍳 Гал тогооноос олоорой!", en: "🍳 Find it in the kitchen!" },
+    { cat: "family", n: 7, mn: "🤗 Хаана байна? Очоод тэврээрэй!", en: "🤗 Where are they? Give a hug!" },
+  ];
+  const hunt = { item: null, kind: null };
+  function huntPanel() {
+    const sec = document.getElementById("screen-games");
+    const modes = sec.querySelector(".x-modes");
+    const b = document.createElement("button");
+    b.className = "x-mode"; b.dataset.mode = "hunt"; b.type = "button";
+    b.innerHTML = `🏠 <span data-x-t="Гэрээс ол|Find it">Гэрээс ол</span>`;
+    modes.appendChild(b); modes.classList.add("x-three");
+    const box = document.createElement("div");
+    box.className = "game-panel x-hunt"; box.hidden = true;
+    box.innerHTML = `<div class="x-hunt-card"><div class="x-hunt-pic" id="huntPic"></div><h3 id="huntWord"></h3><p id="huntText" class="x-hunt-do"></p>
+      <p class="x-hunt-tip" data-x-t="Аав ээж хамт тоглоорой: хүүхэд олсны дараа ✅ дарна.|Play together: tap ✅ when your child finds it.">Аав ээж хамт тоглоорой: хүүхэд олсны дараа ✅ дарна.</p></div>
+      <div class="x-hunt-btns"><button class="x-hb" data-h="say" type="button">🔊</button><button class="x-hb ok" data-h="found" type="button">✅ <span data-x-t="Оллоо!|Found it!">Оллоо!</span></button><button class="x-hb" data-h="next" type="button">⏭️</button></div>`;
+    sec.querySelector(".x-memory").after(box);
+    modes.addEventListener("click", (e) => {
+      const m = e.target.closest(".x-mode"); if (!m) return;
+      const isHunt = m.dataset.mode === "hunt";
+      box.hidden = !isHunt;
+      if (isHunt) {
+        modes.querySelectorAll(".x-mode").forEach((x) => x.classList.toggle("on", x === m));
+        sec.querySelector(".game-panel:not(.x-memory):not(.x-hunt)").hidden = true;
+        sec.querySelector(".x-memory").hidden = true;
+        nextHunt();
+      }
+    });
+    box.addEventListener("click", (e) => {
+      const h = e.target.closest("[data-h]"); if (!h) return;
+      if (h.dataset.h === "say") speak(label(hunt.item), state.lang);
+      if (h.dataset.h === "next") nextHunt();
+      if (h.dataset.h === "found") {
+        celebrate(); saveProgress(); trackStat("correct", 1);
+        const pic = document.getElementById("huntPic"); pic.classList.remove("pop"); void pic.offsetWidth; pic.classList.add("pop");
+        setTimeout(nextHunt, 1800);
+      }
+    });
+  }
+  // "grandmother" дотор "mother" орсон тул ерөнхий emoji-гоос өмнө нарийн тааруулна
+  const FAM = [["grandmother", "👵"], ["grandfather", "👴"], ["grandma", "👵"], ["grandpa", "👴"], ["mother", "👩"], ["father", "👨"],
+    ["sister", "👧"], ["brother", "👦"], ["baby", "👶"], ["child", "👶"], ["aunt", "👩‍🦰"], ["uncle", "🧔"], ["cousin", "🧒"], ["family", "👨‍👩‍👧"]];
+  const familyEmoji = (q) => { if (!/family/.test(q)) return null; const f = FAM.find(([k]) => q.includes(k)); return f ? f[1] : null; };
+  function nextHunt() {
+    const kind = HUNT[Math.floor(Math.random() * HUNT.length)];
+    const list = (words[kind.cat] || []).slice(0, kind.n); if (!list.length) return;
+    let item; do { item = list[Math.floor(Math.random() * list.length)]; } while (list.length > 1 && hunt.item && item[1] === hunt.item[1]);
+    hunt.item = item; hunt.kind = kind;
+    const name = label(item);
+    document.getElementById("huntWord").textContent = name;
+    document.getElementById("huntText").textContent = mn() ? kind.mn : kind.en;
+    const pic = document.getElementById("huntPic");
+    const hex = (item[2].match(/#[0-9a-f]{6}/i) || [])[0];
+    if (kind.cat === "colors" && hex) pic.innerHTML = `<span class="x-swatch" style="background:${hex}"></span>`;
+    else pic.innerHTML = `<span class="x-hunt-emoji">${esc(familyEmoji(item[2]) || cartoonEmoji(item[2]) || "⭐")}</span>`;
+    speak(name, state.lang);
+  }
+
+  /* ---------------- 7. Хамтдаа ярилцъя (эцэг эхэд) ---------------- */
+  const TALK = {
+    animals: (w) => `"${w}" ямар дуугардаг вэ? Хамтдаа дуурайгаарай.`,
+    fruits: (w) => `Дэлгүүр орохдоо "${w}"-ийг хамтдаа хайгаарай.`,
+    food: (w) => `Хоол идэхдээ "${w}" гэж нэрлээд заагаарай.`,
+    vehicles: (w) => `Гадаа явахдаа "${w}" харвал хамтдаа нэрлээрэй.`,
+    body: (w) => `Толины өмнө "${w}"-ээ хамтдаа заагаарай.`,
+    colors: (w) => `Гэрээс "${w}" өнгөтэй 3 юм хамтдаа олоорой.`,
+    shapes: (w) => `Гэрээс "${w}" хэлбэртэй юм хайгаарай.`,
+    numbers: (w) => `Хуруугаараа "${w}" хүртэл хамт тоолоорой.`,
+    family: (w) => `"${w}"-ийн зургийг үзээд нэрийг нь хэлүүлээрэй.`,
+    countries: (w) => `Газрын зургаас "${w}"-ийг хамтдаа олоорой.`,
+  };
+  const seenKey = () => "miniiOdSeen";
+  function recordSeen(cat, word) {
+    const s = readJson(seenKey(), {}); const d = todayKey();
+    Object.keys(s).forEach((k) => { if (k < todayKey(-7)) delete s[k]; });
+    const list = s[d] || []; if (!list.some((x) => x[1] === word)) list.push([cat, word]);
+    s[d] = list.slice(-40); writeJson(seenKey(), s);
+  }
+  document.addEventListener("click", (e) => {
+    const c = e.target.closest(".word-card[data-word-index]"); if (!c) return;
+    const w = (words[state.category] || [])[Number(c.dataset.wordIndex)]; if (w) recordSeen(state.category, w[0]);
+  }, true);
+  function talkBox() {
+    const today = readJson(seenKey(), {})[todayKey()] || [];
+    if (!today.length) return `<div class="x-talk"><h4>💬 Хамтдаа ярилцъя</h4><p class="parent-help">Өнөөдөр хүүхэд үг үзээгүй байна. Үг үзсэний дараа энд ярилцах санаа гарна.</p></div>`;
+    const recent = today.slice(-12).reverse();
+    const byCat = recent.filter((x, i, a) => a.findIndex((y) => y[0] === x[0]) === i);
+    const ideas = [...byCat, ...recent.filter((x) => !byCat.includes(x))].slice(0, 3);
+    return `<div class="x-talk"><h4>💬 Хамтдаа ярилцъя</h4>
+      <p class="parent-help">Өнөөдөр үзсэн ${today.length} үг: ${today.map((x) => esc(x[1])).join(", ")}</p>
+      <ul>${ideas.map(([c, w]) => `<li>${esc((TALK[c] || TALK.animals)(w))}</li>`).join("")}</ul>
+      <p class="parent-help">Дэлгэцээс сурсан үгийг бодит амьдралд давтах нь хүүхдэд хамгийн сайн тогтдог.</p></div>`;
+  }
+  const baseRenderParent2 = window.renderParentCenter;
+  window.renderParentCenter = function () {
+    baseRenderParent2.apply(this, arguments);
+    if (state.parentTab !== "report") return;
+    const panel = document.getElementById("parentPanel"); if (!panel) return;
+    const a = getAd(); const h = a.hist.slice(-8);
+    const box = document.createElement("div");
+    box.innerHTML = talkBox() + `<div class="x-report"><article><span>Тоглоомын түвшин (сүүлийн ${h.length} хариулт)</span><strong>${adLevel(a)} сонголт · ${h.length ? Math.round(h.reduce((s, x) => s + x, 0) / h.length * 100) : 0}% зөв</strong></article></div>`;
+    panel.appendChild(box);
+  };
+
   /* ---------------- хэл солих, эхлүүлэх ---------------- */
   function relabel() {
     document.querySelectorAll("[data-x-t]").forEach((el) => { const [m, e] = el.dataset.xT.split("|"); el.textContent = T(m, e); });
@@ -357,6 +527,8 @@
     }
     drawScreen();
     gameModes();
+    huntPanel();
+    if (state.gameAnswer) newGame();
     relabel();
     // Зурах дэлгэц нээгдэхэд canvas-ийн хэмжээг тааруулна (далд үед 0 өргөнтэй байдаг)
     document.addEventListener("click", (e) => { if (e.target.closest('.nav-btn[data-target="draw"]')) setTimeout(sizeCanvas, 30); });
