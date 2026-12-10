@@ -275,11 +275,6 @@ const words = {
       "mouse animal"
     ],
     [
-      "Оцон шувуу",
-      "Penguin",
-      "penguin animal"
-    ],
-    [
       "Панда",
       "Panda",
       "panda animal"
@@ -1076,11 +1071,6 @@ const words = {
       "costa rica flag"
     ],
     [
-      "Израил",
-      "Israel",
-      "israel flag"
-    ],
-    [
       "Гүрж",
       "Georgia",
       "georgia flag"
@@ -1678,7 +1668,7 @@ const words = {
     [
       "Бууз",
       "Buuz",
-      "food dumpling"
+      "food buuz dumpling"
     ],
     [
       "Хуушуур",
@@ -1810,7 +1800,7 @@ const words = {
     [
       "Дүү",
       "Younger sibling",
-      "family child"
+      "family younger sibling child"
     ],
     [
       "Өвөө",
@@ -1885,7 +1875,7 @@ const words = {
     [
       "Бид",
       "Us",
-      "family group"
+      "family us group"
     ]
   ]
 };

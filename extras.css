@@ -144,3 +144,8 @@
 .x-talk { margin-top: 14px; padding: 14px; border-radius: 8px; background: #fff7e0; border: 1px solid #f3dfa0; }
 .x-talk h4 { margin: 0 0 6px; font-size: 16px; }
 .x-talk ul { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Бодит зургууд */
+img[src^="assets/photos/"] { padding: 0 !important; object-fit: cover !important; background: #f5f1ea !important; }
+.x-hunt-photo { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.x-hunt-pic:has(.x-hunt-photo) { overflow: hidden; border-style: solid; }

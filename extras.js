@@ -458,6 +458,7 @@
     const pic = document.getElementById("huntPic");
     const hex = (item[2].match(/#[0-9a-f]{6}/i) || [])[0];
     if (kind.cat === "colors" && hex) pic.innerHTML = `<span class="x-swatch" style="background:${hex}"></span>`;
+    else if (photoOf(item)) pic.innerHTML = `<img class="x-hunt-photo" alt="${esc(name)}" src="${esc(photoOf(item))}">`;
     else pic.innerHTML = `<span class="x-hunt-emoji">${esc(familyEmoji(item[2]) || cartoonEmoji(item[2]) || "⭐")}</span>`;
     speak(name, state.lang);
   }
@@ -508,6 +509,14 @@
     panel.appendChild(box);
   };
 
+  /* ---------------- 8. Бодит зургууд ----------------
+   * photos.js (window.MINII_PHOTOS) дахь шалгагдсан 185 зургийг хайлтын түлхүүрээр нь сольж харуулна.
+   * Зураггүй үгс (тоо, өнгө, дүрс, далбаа болон шалгалтад тэнцээгүй 4 үг) хуучин дүрслэлээ хэвээр ашиглана. */
+  const PHOTOS = window.MINII_PHOTOS || {};
+  const baseImageUrl = window.imageUrl;
+  window.imageUrl = function (query, index) { return PHOTOS[query] || baseImageUrl(query, index); };
+  const photoOf = (item) => PHOTOS[item[2]] || null;
+
   /* ---------------- хэл солих, эхлүүлэх ---------------- */
   function relabel() {
     document.querySelectorAll("[data-x-t]").forEach((el) => { const [m, e] = el.dataset.xT.split("|"); el.textContent = T(m, e); });
@@ -528,7 +537,14 @@
     drawScreen();
     gameModes();
     huntPanel();
+    // app.js эхлэхдээ хуучин зургаар зурсан тул бодит зургаар дахин зурна
+    try { renderWords(); } catch (_) {}
     if (state.gameAnswer) newGame();
+    const credit = document.querySelector(".asset-credit");
+    if (credit && !credit.querySelector('[href="credits.html"]')) {
+      const a = document.createElement("a"); a.href = "credits.html"; a.textContent = "Зургийн эх сурвалж";
+      credit.append(" · ", a);
+    }
     relabel();
     // Зурах дэлгэц нээгдэхэд canvas-ийн хэмжээг тааруулна (далд үед 0 өргөнтэй байдаг)
     document.addEventListener("click", (e) => { if (e.target.closest('.nav-btn[data-target="draw"]')) setTimeout(sizeCanvas, 30); });
